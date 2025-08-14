@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login Neon & Tema Dinamis</title>
+<style>
+body { margin:0; font-family: Arial; overflow-x:hidden; background:#111; color:#0f0; min-height:200vh; transition: background 0.5s, color 0.5s; }
+#loginBox { position: fixed; top:-250px; left:50%; transform:translateX(-50%);
+background: linear-gradient(45deg, #0f0, #000); color:#fff; padding:20px; border-radius:0 0 15px 15px;
+box-shadow: 0 0 20px #0f0, 0 0 40px #0f0 inset; width:90%; max-width:350px; text-align:center; transition: top 0.5s ease; z-index:1000; }
+#loginBox.show { top:0; }
+#passwordLabel { font-size:16px; margin:5px 0; }
+#hint { font-size:13px; margin-top:15px; line-height:1.4; color:#0f0; }
+#resetBox { position: fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+background:#111; color:#0f0; padding:20px; border-radius:15px;
+box-shadow:0 0 20px #0f0; display:none; z-index:2000; text-align:center; width:90%; max-width:300px; }
+#resetBox input { padding:10px; width:90%; margin:5px 0; border-radius:8px; border:none; }
+#resetBox button { padding:10px; width:95%; margin-top:5px; border:none; border-radius:8px; cursor:pointer; background:#0f0; color:#000; }
+input { padding:12px; margin:10px 0; width:100%; border:none; border-radius:8px; font-size:16px; }
+button { padding:12px; width:100%; border:none; border-radius:8px; cursor:pointer; background:#000; color:#0f0; font-size:16px; box-shadow: 0 0 10px #0f0; transition:0.3s, box-shadow 0.3s; }
+button:hover { background:#0f0; color:#000; box-shadow: 0 0 25px #0f0, 0 0 50px #0ff inset; transform: scale(1.08); }
+#message { margin-top:10px; font-weight:bold; font-size:14px; }
+#gear { position: fixed; top:10px; left:10px; font-size:38px; cursor:pointer; z-index:1002; color:#fff; text-shadow:0 0 15px #fff,0 0 25px #0f0; transition:transform 0.3s, text-shadow 0.3s; }
+#gear:hover { transform: rotate(20deg); text-shadow:0 0 25px #fff, 0 0 50px #0ff; }
+#menu { display:none; position: fixed; top:60px; left:10px; background:#000; color:#0f0; padding:10px; border-radius:10px; z-index:1003; width:220px; box-shadow:0 0 20px #0f0; }
+#menu a { display:block; margin:8px 0; padding:10px; font-size:16px; font-weight:bold; text-decoration:none; color:#0f0; text-shadow:0 0 5px #0f0,0 0 10px #0ff; background:#111; border-radius:8px; text-align:center; box-shadow:0 0 10px #0f0,0 0 20px #0ff inset; transition: all 0.3s ease; }
+#menu a:hover { transform: scale(1.05); box-shadow:0 0 25px #0ff,0 0 40px #0f0 inset; color:#fff; text-shadow:0 0 15px #0ff; }
+@keyframes shake { 0% { transform: translateX(-50%) translateY(0); } 25% { transform: translateX(-50%) translateY(-5px); } 50% { transform: translateX(-50%) translateY(5px); } 75% { transform: translateX(-50%) translateY(-5px); } 100% { transform: translateX(-50%) translateY(0); } }
+.shake { animation: shake 0.4s; }
+</style>
+</head>
+<body>
+<audio id="soundCorrect" src="https://freesound.org/data/previews/341/341695_6246740-lq.mp3"></audio>
+<audio id="soundWrong" src="https://freesound.org/data/previews/169/169408_2394245-lq.mp3"></audio>
+<audio id="hoverButton" src="https://freesound.org/data/previews/350/350593_6246740-lq.mp3"></audio>
+<audio id="hoverGear" src="https://freesound.org/data/previews/170/170001_2394245-lq.mp3"></audio>
+
+<div id="gear">⚙️</div>
+<div id="menu">
+  <a href="https://youtube.com/@indra32.?si=TQ5gxxZDFYjMTvD_" target="_blank">YouTube</a>
+  <a href="#" onclick="changeTheme('green')">Green</a>
+  <a href="#" onclick="changeTheme('blue')">Blue</a>
+  <a href="#" onclick="changeTheme('red')">Red</a>
+  <a href="#" onclick="showResetBox()">Reset Password</a>
+</div>
+
+<div id="loginBox">
+  <div id="passwordLabel">Masukkan Password</div>
+  <input type="password" id="passwordInput" placeholder="Password">
+  <button id="loginBtn">Login</button>
+  <p id="message"></p>
+  <div id="hint">Mau tau pasword nya pergi ke channel YouTube saya. Di situ saya sudah menarok pasword nya di menu postingan YouTube saya, kamu bisa check password di situ!</div>
+</div>
+
+<div id="resetBox">
+  <div>Masukkan Password Reset</div>
+  <input type="password" id="resetPass" placeholder="Password Reset">
+  <button onclick="resetPassword()">Reset</button>
+  <p id="resetMsg" style="margin-top:5px;"></p>
+</div>
+
+<script>
+let maxAttempts=5, lockTime=30*60*1000;
+let mainPassword="indra32";
+let lockedUntil=parseInt(localStorage.getItem('lockedUntil')||0);
+let attempts=parseInt(localStorage.getItem('attempts')||0);
+
+const soundCorrect=document.getElementById('soundCorrect');
+const soundWrong=document.getElementById('soundWrong');
+const hoverBtn=document.getElementById('hoverButton');
+const hoverGear=document.getElementById('hoverGear');
+
+window.onload=()=>{ document.getElementById('loginBox').classList.add('show'); }
+
+function shakePopup(){ const loginBox=document.getElementById('loginBox'); loginBox.classList.remove('shake'); void loginBox.offsetWidth; loginBox.classList.add('shake'); }
+
+function checkPassword(){
+  const now=new Date().getTime();
+  if(now<lockedUntil){ showTimer(); return; }
+  const input=document.getElementById("passwordInput").value;
+  if(input===mainPassword){
+    soundCorrect.play();
+    alert("Password benar! Mengarahkan ke web...");
+    localStorage.removeItem('lockedUntil'); localStorage.removeItem('attempts');
+    window.location.href="https://jarw18828-sys.github.io/Jarw11/";
+  } else {
+    soundWrong.play();
+    attempts++;
+    localStorage.setItem('attempts',attempts);
+    shakePopup();
+    if(attempts>=maxAttempts){
+      lockedUntil=now+lockTime; localStorage.setItem('lockedUntil',lockedUntil); attempts=0; localStorage.setItem('attempts',attempts);
+      showTimer();
+    } else { document.getElementById("message").textContent=`Password salah! Sisa percobaan: ${maxAttempts-attempts}`; }
+  }
+}
+
+function showTimer(){
+  const now=new Date().getTime();
+  const remaining=lockedUntil-now;
+  if(remaining>0){
+    const minutes=Math.floor(remaining/60000);
+    const seconds=Math.floor((remaining%60000)/1000);
+    document.getElementById("message").textContent=`Tunggu 30 menit untuk mencoba lagi (${minutes}m:${seconds}s)`;
+  } else { document.getElementById("message").textContent=''; }
+}
+
+setInterval(showTimer,1000);
+
+const gear=document.getElementById('gear'); const menu=document.getElementById('menu');
+gear.addEventListener('click',()=>{ menu.style.display = menu.style.display==='block' ? 'none':'block'; });
+
+const loginBtn=document.getElementById('loginBtn');
+loginBtn.addEventListener('mouseenter',()=>{ hoverBtn.play(); });
+gear.addEventListener('mouseenter',()=>{ hoverGear.play(); });
+loginBtn.addEventListener('click',checkPassword);
+
+function changeTheme(color){
+  if(color==='green') document.body.style.background='linear-gradient(45deg,#0f0,#000)';
+  if(color==='blue') document.body.style.background='linear-gradient(45deg,#00f,#000)';
+  if(color==='red') document.body.style.background='linear-gradient(45deg,#f00,#000)';
+}
+
+function showResetBox(){ document.getElementById('resetBox').style.display='block'; }
+
+function resetPassword(){
+  const pass=document.getElementById('resetPass').value;
+  if(pass==='12345'){
+    mainPassword="indra32";
+    lockedUntil=0; localStorage.removeItem('lockedUntil'); localStorage.removeItem('attempts');
+    document.getElementById('resetMsg').textContent="Password berhasil direset!";
+    setTimeout(()=>{ document.getElementById('resetBox').style.display='none'; document.getElementById('resetMsg').textContent=''; },1500);
+  } else { document.getElementById('resetMsg').textContent="Password Reset salah!"; }
+}
+</script>
+</body>
+</html>
